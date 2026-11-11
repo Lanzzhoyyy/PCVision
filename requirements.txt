@@ -1,0 +1,8 @@
+numpy
+scikit-learn>=1.8
+scikit-image
+opencv-python
+flask
+matplotlib
+joblib
+pytest
