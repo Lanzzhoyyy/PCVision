@@ -1,94 +1,277 @@
-# PCVision: Intelligent Hardware Identification and Compatibility Advisor
+# PCVision
 
-CMSC 170 project prototype. A photo of a PC part (shown on a phone to the laptop webcam, or uploaded) goes through
-an image classifier that names the **category**; the user confirms the exact **model**; a rule-based
-**expert system** checks compatibility and explains every result.
+**Intelligent hardware identification and compatibility advisor**
 
-```
-image --> classifier (HOG + colour + SVM) --> category --> user confirms model
-      --> specs from knowledge base --> forward-chaining rule engine --> verdict + what / why / fix
-```
+CMSC 170 final project by Lance Andrei E. Recla and Kyle Howard B. Senoy.
 
-## Run it
+PCVision identifies a PC component from a photo and checks whether your chosen parts work together:
+
+- **Pattern recognition:** a k-nearest-neighbors classifier we wrote ourselves recognises the category (CPU,
+  motherboard, RAM or GPU).
+- **Expert system:** a rule-based engine checks compatibility and explains every result.
+
+The design, evaluation and analysis are in our short report (PDF, submitted separately). This README explains how
+to install and run the system and how to reproduce our evaluation.
+
+## Contents
+
+1. [Requirements](#1-requirements)
+2. [Installation](#2-installation)
+3. [Running the web app](#3-running-the-web-app)
+4. [Command-line tools](#4-command-line-tools)
+5. [Reproducing the evaluation](#5-reproducing-the-evaluation)
+6. [Troubleshooting](#6-troubleshooting)
+7. [Project structure](#7-project-structure)
+8. [Data credits](#8-data-credits)
+
+---
+
+## 1. Requirements
+
+- Python 3.10 or newer (tested on 3.13)
+- A webcam (optional; you can upload photos instead)
+- Chrome, Edge or Firefox
+
+## 2. Installation
+
+**Step 1. Get the code.** Clone the repository, or download it as a ZIP and extract it, then open a terminal in
+the project folder.
 
 ```bash
-pip install numpy scikit-learn scikit-image opencv-python flask matplotlib joblib pytest
-
-python train.py          # trains on synthetic stand-in images (about 10 s); see "Real photos" below
-python app.py            # open http://127.0.0.1:5000
-python evaluate.py       # writes results/results.md, results.json, confusion_matrix.png
-python -m pytest tests   # 22 tests
-python baseline.py       # the proposal's baseline (type exact names, get a bare label)
-python expert.py --cpu "Ryzen 5 5600X" --motherboard "ASUS PRIME B660M-A D4" --ram "Corsair Vengeance LPX 16GB (2x8GB) DDR4-3200"
+git clone <repository URL>
+cd PCVision
 ```
 
-The webcam works from `localhost` in Chrome/Edge/Firefox (browser permission prompt). If the camera is unavailable, use Upload.
+**Step 2. Create a virtual environment (recommended).**
 
-## Files
+Windows:
+```bash
+python -m venv venv
+venv\Scripts\activate
+```
 
-| File | Purpose |
-|---|---|
-| `kb.py` | Knowledge base: 10 CPUs, 9 motherboards, 9 RAM kits, 7 GPUs, plus fuzzy name matching |
-| `expert.py` | Rule base (12 checks + 2 derive rules), forward-chaining inference engine, explanation/trace |
-| `classifier.py` | Feature extraction, SVM classifier, blur and low-confidence rejection |
-| `synth.py` | Synthetic stand-in image generator (phone-screen effect: bezel, moire, glare, perspective) |
-| `train.py` | Training (real photos and/or synthetic) |
-| `app.py` | Flask web app: capture/upload, confirm, build, check |
-| `baseline.py` | Baseline from the proposal |
-| `scenarios.py` | 16 test scenarios with ground truth |
-| `evaluate.py` | Evaluation for the three parts of your proposal |
+macOS or Linux:
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
 
-## Expert system
+**Step 3. Install the dependencies.**
 
-Facts live in a working memory (`cpu.socket`, `ram.type`, ...). The engine repeatedly fires any rule whose
-required facts are present until nothing new fires (forward chaining). Two **derive rules** create new facts
-(`platform.ram_official_mhz`, `build.est_power_w`) that later rules use, so chaining is real. Every finding records
-the facts it used and gives **what** is wrong, **why**, and a **fix**. Rules that could not run because a part is
-missing are listed as skipped (partial check) rather than silently passed.
+```bash
+pip install -r requirements.txt
+```
 
-| Rule | Check | Severity |
+**Step 4. Check the installation.** This trains the classifier on the photos already in `data/images/`. It takes
+about 5 seconds.
+
+```bash
+python train.py --real data/images --no-synthetic
+```
+
+You should see output ending in:
+
+```
+Classifier saved successfully!
+Algorithm: Custom KNN
+K value: 5
+Vote threshold: 0.6
+Total training images: 591
+Model: models/classifier.joblib
+```
+
+## 3. Running the web app
+
+**Step 1. Start the server.**
+
+```bash
+python app.py
+```
+
+**Step 2. Open the app.** Go to http://127.0.0.1:5000 in your browser.
+
+**Step 3. Show a component.** Use either option:
+- **Webcam:** click **Start camera**, allow camera access, hold a phone showing the part's photo up to the
+  webcam, and click **Capture**.
+- **Upload:** click **Upload image** and choose a photo. Sample photos are in `data/real_test/`.
+
+**Step 4. Confirm the part.** The app shows the predicted category and how strongly the neighbours agreed:
+- If the prediction is wrong, change the category.
+- If the photo is blurry or the classifier is unsure, the app asks for a clearer photo.
+
+Then type part of the model name to filter the list, and select the exact model.
+
+**Step 5. Add it to the build.** Click **Add to build**. Repeat steps 3 to 5 for each part. You don't need a
+complete build.
+
+**Step 6. Check compatibility.** Optionally enter your power supply wattage, then click **Check compatibility**.
+Each finding shows what is wrong, why, and how to fix it. Checks that couldn't run because a part or spec is
+missing are listed as skipped.
+
+To stop the server, press `Ctrl + C` in the terminal.
+
+## 4. Command-line tools
+
+**Expert system.** Checks a build without the web app. Part names are fuzzy-matched, so loose typing works.
+
+```bash
+python expert.py --cpu "ryzen 5 5600x" --motherboard "ASUS PRIME B660M-A D4" --ram "Corsair Vengeance LPX 16GB (2x8GB) DDR4-3200"
+```
+
+Options: `--cpu`, `--motherboard`, `--ram`, `--gpu`, `--psu <watts>`. Expected output starts with:
+
+```
+VERDICT: INCOMPATIBLE
+[ERROR] R01 CPU socket: AMD Ryzen 5 5600X uses socket AM4, but ASUS PRIME B660M-A D4 has socket LGA1700.
+```
+
+**Baseline.** Asks for exact part names and prints only `compatible`, `incompatible` or `unknown`.
+
+```bash
+python baseline.py
+```
+
+**Training options.** `train.py` accepts these flags:
+
+| Flag | Default | Meaning |
 |---|---|---|
-| R01 | CPU socket = motherboard socket | error |
-| R02 / R03 | RAM generation supported by motherboard / by CPU | error |
-| R04 | DIMM vs SODIMM | error |
-| R05 / R06 | Module count vs slots / total capacity vs board max | error |
-| R07 | RAM speed above CPU official speed | warning |
-| R08 | GPU PCIe generation above slot generation | info |
-| R09 | PSU below estimated load / below GPU recommendation | error / warning |
-| R10 | Unlocked Intel K CPU on non-overclocking chipset | info |
-| R11 | Board needs BIOS update for this CPU generation | warning |
-| R12 | No iGPU and no graphics card | warning |
+| `--real <folder>` | none | Folder of labelled photos (`<folder>/<category>/*.jpg`) |
+| `--no-synthetic` | off | Train on real photos only (use this for our results) |
+| `--k <n>` | 5 | Number of nearest neighbours |
+| `--threshold <0-1>` | 0.60 | Share of neighbours that must agree before a prediction is accepted |
+| `--augment <n>` | 0 | Extra phone-screen copies of each real photo |
 
-Verdict: `INCOMPATIBLE` (any error), `COMPATIBLE_WITH_NOTES` (warnings/info only), `COMPATIBLE`.
+## 5. Reproducing the evaluation
 
-## IMPORTANT: things you must do before submitting
+### Quick check
 
-1. **Real photos.** This prototype was built without internet, so no real product photos were available. All
-   accuracy numbers from `evaluate.py` are on **synthetic** images (crude drawings) and are **not valid for your
-   report**. Collect real images and put them here:
-   ```
-   data/images/<cpu|motherboard|ram|gpu>/*.jpg        # training  (aim for 50+ per class)
-   data/real_test/<cpu|motherboard|ram|gpu>/*.jpg     # held-out test (different images from training!)
-   python train.py --real data/images --no-synthetic
-   python evaluate.py --real-test data/real_test
-   ```
-   Real photos are automatically augmented with the phone-screen effect, so the model sees both input modes.
-   Use the real confusion matrix (`results/confusion_matrix_real.png`) in your report. Also capture some of the
-   test images through the actual phone-to-webcam path.
-2. **Verify the knowledge base.** Spec values in `kb.py` were written from memory and not checked against official
-   pages. Cross-check each part (Intel ARK, AMD, board vendor, GPU vendor) and fix errors. Your proposal requires
-   manually verified specs anyway.
-3. **Independent ground truth.** `scenarios.py` was written together with the rules, so 16/16 agreement shows the
-   code matches the author's understanding, not that it is right. Have your partner verify each scenario
-   against the spec sheets.
-4. **Add more parts** (one dict entry each in `kb.py`) so your demo parts exist in the catalog.
+The repository already contains the prepared photos, the hardware catalog and the trained model. To repeat our
+evaluation, run:
 
-## Known limitations (good material for the report)
+```bash
+python evaluate.py
+```
 
-- The classifier identifies the **category only**, not the exact model. The user confirms the model, as in the proposal.
-- HOG/SVM is sensitive to heavy clutter, occlusion and extreme angles (accuracy drops on the "hard" set).
-- Screen capture adds moire, glare and perspective; accuracy is lower than on direct uploads.
-- Compatibility covers the listed rules only. It ignores case clearance, cooler height, cooler/socket mounts,
-  VRM power limits, storage and exact BIOS versions. The power estimate (CPU + GPU TDP + 100 W) is a heuristic.
-- Unclear images are rejected (blur check and confidence threshold) rather than guessed. Thresholds are in
-  `classifier.py` and should be re-tuned on real photos.
+It takes about 10 seconds. You should get these headline results:
+
+| Measure | Expected result |
+|---|---|
+| Our kNN, accuracy on the 149 held-out photos | 46.3% |
+| scikit-learn kNN on the same features | 47.0% |
+| Majority-class guess | 31.5% |
+| Expert system, correct verdicts | 18/18 |
+| Baseline, correct verdicts | 14/18 |
+
+### Full rebuild from the raw data
+
+To repeat everything from the original archives:
+
+**Step 1. Move the existing photo split aside.** `prepare_dataset.py` refuses to overwrite an existing split so
+old and new photos never mix.
+
+```bash
+mv data/images data/images_old
+mv data/real_test data/real_test_old
+```
+
+(In Windows Command Prompt, use `move` instead of `mv`.)
+
+**Step 2. Split the photos.** This extracts the CPU, GPU, motherboard and RAM photos from `pc_parts.zip`, removes
+exact duplicates, and splits them 80/20 with seed 42.
+
+```bash
+python prepare_dataset.py
+```
+
+Expected: 591 training photos, 149 test photos, 25 duplicates removed.
+
+**Step 3. Build the hardware catalog.** This reads `pc-part-dataset-main.zip` and writes
+`data/hardware/catalog.json`.
+
+```bash
+python prepare_hardware.py
+```
+
+Expected: 961 CPUs, 4,957 motherboards, 8,077 RAM kits and 6,232 GPUs.
+
+**Step 4. Train the classifier.**
+
+```bash
+python train.py --real data/images --no-synthetic
+```
+
+**Step 5. Run the evaluation.**
+
+```bash
+python evaluate.py
+```
+
+### What the evaluation does
+
+| Part | What it measures |
+|---|---|
+| Classifier | Accuracy, per-category precision and recall, and the confusion matrix on the held-out photos; compared with scikit-learn's kNN and a majority-class guess |
+| Classifier edge tests | Accuracy on the same photos shown on a simulated phone screen; share of heavily blurred photos refused |
+| Expert system | The 18 scenarios in `scenarios.py` (normal, edge and failure cases); PCVision and the baseline compared against our hand-derived ground truth |
+
+Results are written to `results/`:
+
+| File | Contents |
+|---|---|
+| `results.md` | All result tables |
+| `results.json` | The same results as data |
+| `confusion_matrix.png` | Confusion matrix for the held-out photos |
+
+### Reproducibility
+
+Every step is deterministic, so running them again gives the same split, model and numbers:
+
+- the photo split uses seed 42;
+- the kNN has no randomness;
+- the edge tests in `evaluate.py` use seed 2026.
+
+## 6. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `RuntimeError: data/images is not empty` | Move the old split aside first (section 5, step 1). |
+| `No model found. Run: python train.py ...` | Train the classifier first (section 2, step 4). |
+| `Old classifier detected` | The saved model is from an older version. Retrain with `python train.py --real data/images --no-synthetic`. |
+| `data/real_test is empty` | Run `python prepare_dataset.py` (section 5, step 2). |
+| Camera doesn't start | Allow camera access in the browser, and open the app at `http://127.0.0.1:5000` rather than another address. Or use Upload. |
+| Port 5000 already in use | Close the other program using it, or change `port=5000` at the bottom of `app.py`. |
+| `ModuleNotFoundError` | Activate the virtual environment, then run `pip install -r requirements.txt` again. |
+
+## 7. Project structure
+
+```
+PCVision/
+├── app.py                  Flask web app (routes for classify, parts search, compatibility check)
+├── templates/index.html    Web page
+├── static/                 Styles, script and images for the web page
+├── classifier.py           Feature extraction and our kNN classifier
+├── expert.py               Rule base, forward-chaining inference engine, explanations
+├── kb.py                   Knowledge base and fuzzy name matching
+├── hardware_specs.py       Fills in socket and RAM type for recognised CPU and board families
+├── baseline.py             Baseline (exact names, two checks, no explanation)
+├── train.py                Trains the kNN
+├── evaluate.py             Runs the full evaluation
+├── scenarios.py            The 18 expert-system test scenarios
+├── synth.py                Phone-screen and blur effects for the edge tests
+├── prepare_dataset.py      Builds the train/test photo split
+├── prepare_hardware.py     Builds the hardware catalog
+├── pc_parts.zip            Raw component photos
+├── pc-part-dataset-main.zip  Raw hardware spec dataset
+├── data/
+│   ├── images/             Training photos (cpu, gpu, motherboard, ram)
+│   ├── real_test/          Held-out test photos
+│   └── hardware/catalog.json  Hardware catalog
+├── models/classifier.joblib   Trained model
+└── results/                Evaluation output
+```
+
+## 8. Data credits
+
+- **Hardware specs:** *PC Part Dataset* by Doc Oliver, scraped from PCPartPicker (last updated July 23, 2025),
+  MIT licence.
+- **Component photos:** `pc_parts.zip`. TODO: add the dataset name, author, URL and licence.
