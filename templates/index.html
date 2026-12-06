@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PCVision</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+  <body>
+    <header class="site-header" id="top">
+      <a class="brand" href="#top"><span class="brand-mark">▣</span> PC<span>VISION</span></a>
+      <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#checker">Compatibility checker</a></nav>
+      <a class="cta small" href="#checker">Try it out ↗</a>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="dot"></span> AI-POWERED HARDWARE ANALYSIS</div>
+          <h1 id="hero-title">Know your parts.<br/> <span>Build with clarity.</span></h1>
+          <p>Identify PC components from an image, confirm their exact models, and check compatibility with clear, rule-based explanations.</p>
+          <div class="hero-actions"><a class="cta" href="#checker">Try it out <span>↓</span></a><a class="outline-link" href="#how-it-works">How it works</a></div>
+          <div class="hero-meta">IMAGE RECOGNITION <span> / </span> EXPERT SYSTEM</div>
+        </div>
+        <div class="hero-art"><img src="{{ url_for('static', filename='pc-build-hero.png') }}" alt="Custom gaming PC build with blue illuminated fans inside a glass case"/><div class="art-label">FIG. 01 / HARDWARE ANALYSIS</div></div>
+      </section>
+      <section class="workflow" id="how-it-works" aria-label="How it works">
+        <div><span>01 / SCAN</span><h2>Identify a part</h2><p>Upload a photo or use your camera.</p></div>
+        <div><span>02 / CONFIRM</span><h2>Choose the model</h2><p>Verify the predicted category and exact model.</p></div>
+        <div><span>03 / CHECK</span><h2>Compare components</h2><p>Check selected hardware and see the reasoning.</p></div>
+      </section>
+      <section id="checker" class="checker" aria-labelledby="checker-title">
+        <div class="section-heading"><div class="eyebrow">INTERACTIVE WORKSPACE</div><h2 id="checker-title">Compatibility checker</h2><p>Scan, confirm and compare your components. A complete build is not required.</p></div>
+        <div class="checker-grid">
+      <section class="card">
+        <h2>1. Show a component</h2>
+        <p class="mute">
+          Show a saved photo on your phone to the laptop webcam, or upload an
+          image.
+        </p>
+        <video
+          id="cam"
+          autoplay
+          playsinline
+          muted
+          style="display: none"
+        ></video>
+        <canvas id="prev" class="prev" style="display: none"></canvas>
+        <div class="row">
+          <button id="camBtn" class="sec">Start camera</button>
+          <button id="snapBtn" disabled>Capture</button>
+          <label
+            class="sec"
+            style="
+              border: 1px solid var(--line);
+              border-radius: 7px;
+              padding: 8px 14px;
+              cursor: pointer;
+            "
+            >Upload image <input id="file" type="file" accept="image/*" hidden
+          /></label>
+        </div>
+        <div id="camMsg" class="mute"></div>
+      </section>
+      <section class="card">
+        <h2>2. Confirm the part</h2>
+        <div id="predBox" class="mute">Waiting for an image...</div>
+        <div id="confirm" style="display: none">
+          <div class="warnbox" id="rejectMsg" style="display: none"></div>
+          <label class="mute">Category</label>
+          <select id="cat">
+            <option>cpu</option>
+            <option>motherboard</option>
+            <option>ram</option>
+            <option>gpu</option>
+          </select>
+          <label class="mute">Exact model (type to filter)</label>
+          <input type="text" id="q" placeholder="e.g. 5600X" />
+          <select id="model" size="5" style="margin-top: 6px"></select>
+          <div class="row"><button id="addBtn">Add to build</button></div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>3. Your build</h2>
+        <ul class="build" id="build"></ul>
+        <div id="empty" class="mute">No parts yet.</div>
+        <label class="mute" style="display: block; margin-top: 10px"
+          >Power supply wattage (optional)</label
+        >
+        <input type="number" id="psu" placeholder="e.g. 650" min="0" />
+        <div class="row">
+          <button id="checkBtn">Check compatibility</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>4. Result</h2>
+        <div id="result" class="mute">
+          Add parts and press "Check compatibility".
+        </div>
+      </section>
+        </div>
+      </section>
+    </main>
+    <footer><a class="brand" href="#top">PC<span>VISION</span></a><span>Pattern recognition / Rule-based expert system</span><a href="#top">Back to top ↑</a></footer>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+  </body>
+</html>
