@@ -274,4 +274,4 @@ PCVision/
 
 - **Hardware specs:** *PC Part Dataset* by Doc Oliver, scraped from PCPartPicker (last updated July 23, 2025),
   MIT licence.
-- **Component photos:** `pc_parts.zip`. TODO: add the dataset name, author, URL and licence.
+- **Component photos:** `pc_parts.zip`.
