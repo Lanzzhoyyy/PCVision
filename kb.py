@@ -8,6 +8,9 @@ your proposal's "manually verified hardware specifications" refers to.
 
 To add a part, add one dict entry. No code changes are needed elsewhere.
 """
+import json
+from hardware_specs import supplement
+from pathlib import Path
 import difflib
 import re
 
@@ -126,6 +129,19 @@ GPUS = {
 }
 
 CATALOG = {"cpu": CPUS, "motherboard": MOTHERBOARDS, "ram": RAM, "gpu": GPUS}
+
+
+# Keep existing prototype entries; add dataset facts without guessing.
+DATA_PATH = Path(__file__).resolve().parent / "data/hardware/catalog.json"
+if DATA_PATH.exists():
+    with DATA_PATH.open(encoding="utf-8") as f:
+        dataset = json.load(f)
+    for category in CATEGORIES:
+        existing = {name.casefold(): name for name in CATALOG[category]}
+        for name, spec in dataset[category].items():
+            if name.casefold() not in existing:
+                CATALOG[category][name] = supplement(category, name, spec)
+                existing[name.casefold()] = name
 
 
 def list_parts(category):

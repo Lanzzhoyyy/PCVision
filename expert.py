@@ -265,6 +265,8 @@ class InferenceEngine:
         while progress:
             progress = False
             for rule in self.rules:
+                if rule.id == "R12" and not all(f"{p}.model" in wm for p in ("cpu", "mobo", "ram")):
+                    continue
                 if rule.id in fired or not all(k in wm for k in rule.requires):
                     continue
                 fired.add(rule.id)
@@ -288,12 +290,33 @@ class InferenceEngine:
             # not "missing user input".
             user_missing = [k for k in missing if not k.startswith(("platform.", "build."))]
             if user_missing:
+                prefixes = {k.split(".")[0] for k in rule.requires if k.split(".")[0] in ("cpu", "mobo", "ram", "gpu")}
+                if not all(f"{p}.model" in wm for p in prefixes):
+                    continue
                 skipped.append({"rule": rule.id, "title": rule.title, "missing": user_missing})
 
         errors = any(f.severity == "error" for f in findings)
         notes = any(f.severity in ("warning", "info") for f in findings)
-        verdict = "INCOMPATIBLE" if errors else ("COMPATIBLE_WITH_NOTES" if notes else "COMPATIBLE")
-        complete = all(r in fired for r in CORE_RULES)
+        # Required checks depend on the selected component pairs.
+        pairs = {
+            "R01": ("cpu", "mobo"),
+            "R02": ("ram", "mobo"),
+            "R03": ("ram", "cpu"),
+            "R08": ("gpu", "mobo"),
+        }
+        applicable = {rid for rid, parts in pairs.items()
+                      if all(f"{part}.model" in wm for part in parts)}
+        missing = applicable - fired
+        complete = all(r in fired for r in CORE_RULES) and not unknown_parts
+        if errors:
+            verdict = "INCOMPATIBLE"
+        elif unknown_parts or missing:
+            verdict = "INSUFFICIENT_INFORMATION"
+        elif not applicable:
+            verdict = ("NO_APPLICABLE_CHECKS" if len(resolved or {}) >= 2
+                       else "INSUFFICIENT_INFORMATION")
+        else:
+            verdict = "COMPATIBLE_WITH_NOTES" if notes else "COMPATIBLE"
         return Report(verdict, complete, findings, trace, skipped, list(unknown_parts), resolved or {})
 
 
