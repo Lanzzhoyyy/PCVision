@@ -9,13 +9,19 @@ import kb
 
 def check(cpu=None, motherboard=None, ram=None, **ignored):
     """Returns 'compatible', 'incompatible' or 'unknown' (a name missing or not an exact match)."""
-    if cpu not in kb.CPUS or motherboard not in kb.MOTHERBOARDS or ram not in kb.RAM:
+    selected = [(cpu, kb.CPUS), (motherboard, kb.MOTHERBOARDS), (ram, kb.RAM)]
+    if any(name and name not in catalog for name, catalog in selected):
         return "unknown"
-    c, m, r = kb.CPUS[cpu], kb.MOTHERBOARDS[motherboard], kb.RAM[ram]
-    if c["socket"] != m["socket"]:
+    c, m, r = (catalog.get(name, {}) for name, catalog in selected)
+    checks = []
+    if cpu and motherboard:
+        checks.append(c["socket"] == m["socket"] if c.get("socket") and m.get("socket") else None)
+    if ram and motherboard:
+        checks.append(r["type"] in m["ram_types"] if r.get("type") and m.get("ram_types") else None)
+    if False in checks:
         return "incompatible"
-    if r["type"] not in m["ram_types"]:
-        return "incompatible"
+    if not checks or None in checks:
+        return "unknown"
     return "compatible"
 
 
